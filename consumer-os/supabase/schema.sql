@@ -77,7 +77,7 @@ create table public.orders (
   ordered_at timestamptz not null,
   created_at timestamptz not null default now(),
   foreign key (organization_id,store_id) references public.stores(organization_id,id) on delete cascade,
-  foreign key (organization_id,customer_id) references public.customers(organization_id,id) on delete set null
+  foreign key (organization_id,customer_id) references public.customers(organization_id,id) on delete restrict
 );
 create unique index orders_store_external_unique on public.orders(organization_id,store_id,external_order_id) where external_order_id is not null;
 create index orders_org_ordered_at_idx on public.orders(organization_id,ordered_at desc);
@@ -94,7 +94,7 @@ create table public.order_items (
   discount_total numeric(14,2) not null default 0,
   created_at timestamptz not null default now(),
   foreign key (organization_id,order_id) references public.orders(organization_id,id) on delete cascade,
-  foreign key (organization_id,product_id) references public.products(organization_id,id) on delete set null
+  foreign key (organization_id,product_id) references public.products(organization_id,id) on delete restrict
 );
 create index order_items_org_order_idx on public.order_items(organization_id,order_id);
 
@@ -118,7 +118,8 @@ alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 
 create policy "members read their organizations" on public.organizations for select to authenticated using (public.is_org_member(id));
-create policy "owners create organizations" on public.organizations for insert to authenticated with check (true);
+-- Organization creation is performed by create_organization() below so that
+-- organization + owner membership are created atomically.
 create policy "admins update organizations" on public.organizations for update to authenticated using (public.has_org_role(id,array['owner','admin']::public.org_role[])) with check (public.has_org_role(id,array['owner','admin']::public.org_role[]));
 create policy "members read memberships" on public.memberships for select to authenticated using (public.is_org_member(organization_id));
 create policy "owners admins manage memberships" on public.memberships for all to authenticated using (public.has_org_role(organization_id,array['owner','admin']::public.org_role[])) with check (public.has_org_role(organization_id,array['owner','admin']::public.org_role[]));
@@ -134,3 +135,24 @@ end $$;
 -- Never let a client self-assign owner role through an unrestricted membership insert.
 -- Implement an audited SECURITY DEFINER RPC that creates organization + owner membership atomically.
 -- Demo records are intentionally not seeded into production tables.
+
+-- Secure tenant bootstrap: the caller becomes the first owner.
+create or replace function public.create_organization(org_name text, org_slug text)
+returns uuid language plpgsql security definer set search_path=public
+as $$
+declare new_org_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if length(trim(org_name)) < 2 or length(trim(org_slug)) < 2 then
+    raise exception 'Organization name and slug must contain at least 2 characters';
+  end if;
+  insert into public.organizations(name,slug)
+  values(trim(org_name),lower(regexp_replace(trim(org_slug),'[^a-zA-Z0-9-]+','-','g')))
+  returning id into new_org_id;
+  insert into public.memberships(organization_id,user_id,role)
+  values(new_org_id,auth.uid(),'owner');
+  return new_org_id;
+end;
+$$;
+revoke all on function public.create_organization(text,text) from public;
+grant execute on function public.create_organization(text,text) to authenticated;
