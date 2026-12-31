@@ -5,7 +5,7 @@
 "use strict";
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
-const money = n => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n||0);
+const money = n => new Intl.NumberFormat("en-US",{style:"currency",currency:state.currency||"USD",maximumFractionDigits:0}).format(n||0);
 const number = n => new Intl.NumberFormat("en-US").format(n||0);
 const pct = n => (n*100).toFixed(1)+"%";
 const date = d => new Date(d).toLocaleDateString("en-US",{month:"short",day:"numeric"});
