@@ -30,7 +30,7 @@ function makeDemoOrders(){
 }
 function seed(){state.products=DEMO_PRODUCTS.map(x=>({...x}));state.customers=DEMO_CUSTOMERS.map(x=>({...x}));state.orders=makeDemoOrders();state.rawOrders=[];state.rawProducts=[];}
 seed();
-function paidOrders(){return state.orders.filter(o=>!["cancelled","refunded"].includes(String(o.status||"").toLowerCase()));}
+function paidOrders(){return state.orders.filter(o=>["paid","fulfilled"].includes(String(o.status||"paid").toLowerCase()));}
 function calc(){
  const orders=paidOrders(), total=orders.reduce((s,o)=>s+Number(o.total||0),0), customers=new Set(orders.map(o=>o.customer_id||o.customer_email).filter(Boolean));
  const recent=orders.filter(o=>Date.parse(o.created_at)>=Date.now()-30*864e5), prev=orders.filter(o=>Date.parse(o.created_at)<Date.now()-30*864e5&&Date.parse(o.created_at)>=Date.now()-60*864e5);
@@ -189,6 +189,7 @@ async function handleFile(kind,file){
 }
 function applyImport(){
  const p=state.importPreview;if(!p||p.validation.errors.length)return;
+ if(state.mode==="demo"){state.orders=[];state.products=[];state.customers=[];}
  if(p.kind==="products"){
   const map=new Map(state.products.map(x=>[x.sku,x]));
   p.rows.forEach(r=>{map.set(r.sku,{id:r.product_id||"imp-"+r.sku,sku:r.sku,name:r.name,category:r.category||"Uncategorized",price:Number(r.price),cost:Number(r.cost||0)});});
