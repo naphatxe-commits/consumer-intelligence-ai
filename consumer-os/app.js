@@ -22,8 +22,8 @@ const DEMO_CUSTOMERS = Array.from({length:64},(_,i)=>({id:"c"+(i+1),email:"custo
 function makeDemoOrders(){
  const rows=[];
  for(let i=0;i<180;i++){
-   const month=i%12, day=(i*7)%27+1, customer=DEMO_CUSTOMERS[(i*11+i%9)%64], product=DEMO_PRODUCTS[(i*5+i%3)%6];
-   const qty=i%5===0?2:1, d=new Date(Date.UTC(2025,0,1));d.setUTCMonth(d.getUTCMonth()+month);d.setUTCDate(day);
+   const monthOffset=i%12, day=(i*7)%27+1, customer=DEMO_CUSTOMERS[(i*11+i%9)%64], product=DEMO_PRODUCTS[(i*5+i%3)%6];
+   const qty=i%5===0?2:1, d=new Date();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-monthOffset);d.setUTCDate(day);
    rows.push({id:"D-"+String(i+1).padStart(4,"0"),customer_id:customer.id,customer_email:customer.email,created_at:d.toISOString().slice(0,10),status:i%19===0?"refunded":"paid",total:product.price*qty,items:[{product_id:product.id,sku:product.sku,name:product.name,quantity:qty,unit_price:product.price}]});
  }
  return rows;
@@ -65,8 +65,9 @@ function chartSvg(values,labels){
  return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Revenue trend chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#b9d78a" stop-opacity=".36"/><stop offset="100%" stop-color="#b9d78a" stop-opacity="0"/></linearGradient></defs>'+[.25,.5,.75,1].map(v=>'<line class="chart-grid" x1="0" x2="'+w+'" y1="'+(h-pad-(h-2*pad)*v)+'" y2="'+(h-pad-(h-2*pad)*v)+'"/>').join("")+'<path class="chart-area" d="'+area+'"/><path class="chart-line" d="'+line+'"/>'+pts.map(p=>'<circle class="chart-point" cx="'+p[0]+'" cy="'+p[1]+'" r="3"/>').join("")+'</svg>';
 }
 function monthlyRevenue(){
- const buckets=Array.from({length:8},(_,i)=>({label:new Date(Date.UTC(2025,4+i,1)).toLocaleDateString("en-US",{month:"short"}),value:0}));
- for(const o of paidOrders()){const d=new Date(o.created_at+"T00:00:00Z"),idx=(d.getUTCFullYear()-2025)*12+d.getUTCMonth()-4;if(idx>=0&&idx<8)buckets[idx].value+=Number(o.total||0);}
+ const start=new Date();start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-7);
+ const buckets=Array.from({length:8},(_,i)=>{const d=new Date(start);d.setUTCMonth(d.getUTCMonth()+i);return {key:d.toISOString().slice(0,7),label:d.toLocaleDateString("en-US",{month:"short"}),value:0};});
+ for(const o of paidOrders()){const d=new Date(o.created_at+"T00:00:00Z"),key=d.toISOString().slice(0,7),bucket=buckets.find(x=>x.key===key);if(bucket)bucket.value+=Number(o.total||0);}
  return buckets;
 }
 function pageHeader(kicker,title,desc,actions=""){return '<div class="page-heading"><div><div class="kicker">'+kicker+'</div><h1>'+title+'</h1><p>'+desc+'</p></div><div class="heading-actions">'+actions+'</div></div>';}
@@ -155,7 +156,7 @@ function parseCSV(text){
  for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){cell+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===","&&!quoted){row.push(cell);cell="";}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&n==="\n")i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell="";}else cell+=c;}
  if(cell.length||row.length){row.push(cell);rows.push(row);}if(!rows.length)return [];
  const headers=rows.shift().map(x=>x.trim().toLowerCase().replace(/\s+/g,"_"));
- return rows.map((r,i)=>Object.fromEntries(headers.map((h,j)=>[h,(r[j]||"").trim()])).__row?{}:Object.assign({__row:i+2},Object.fromEntries(headers.map((h,j)=>[h,(r[j]||"").trim()]))));
+ return rows.map((r,i)=>Object.assign({__row:i+2},Object.fromEntries(headers.map((h,j)=>[h,(r[j]||"").trim()]))));
 }
 function validateImport(kind,rows){
  const errors=[],warnings=[];
