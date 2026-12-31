@@ -21,3 +21,7 @@ npm run deploy
 ## Prototype scope
 
 The current UI uses illustrative demo metrics only. It does not connect to live sales, marketplace, search, or customer datasets. Do not use the sample values as actual business forecasts.
+
+## Deployment
+
+Production deployments are triggered by pushes to the `main` branch through the connected Cloudflare Workers Git integration.
