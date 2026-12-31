@@ -76,6 +76,7 @@ create table public.orders (
   total numeric(14,2) not null default 0,
   ordered_at timestamptz not null,
   created_at timestamptz not null default now(),
+  unique (organization_id,id),
   foreign key (organization_id,store_id) references public.stores(organization_id,id) on delete cascade,
   foreign key (organization_id,customer_id) references public.customers(organization_id,id) on delete restrict
 );
