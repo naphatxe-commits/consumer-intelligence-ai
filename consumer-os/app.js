@@ -159,7 +159,7 @@ function parseCSV(text){
  const rows=[];let row=[],cell="",quoted=false;
  for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){cell+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===","&&!quoted){row.push(cell);cell="";}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&n==="\n")i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell="";}else cell+=c;}
  if(cell.length||row.length){row.push(cell);rows.push(row);}if(!rows.length)return [];
- const headers=rows.shift().map(x=>x.trim().toLowerCase().replace(/\s+/g,"_"));
+ const headers=rows.shift().map(x=>x.replace(/^﻿/,"").trim().toLowerCase().replace(/\s+/g,"_"));
  return rows.map((r,i)=>Object.assign({__row:i+2},Object.fromEntries(headers.map((h,j)=>[h,(r[j]||"").trim()]))));
 }
 function validateImport(kind,rows){
