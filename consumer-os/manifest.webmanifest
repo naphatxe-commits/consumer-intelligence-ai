@@ -1,0 +1,10 @@
+{
+  "name": "CONSUMER OS",
+  "short_name": "Consumer OS",
+  "description": "Verified ecommerce intelligence for growing brands",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f6f0",
+  "theme_color": "#132c24",
+  "icons": []
+}
